@@ -1,0 +1,57 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.env.backup
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Databases & Backups
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.bak
+*.backup
+scratch/
+scratch/backups/
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# Uploads & Generated Documents / Test PDFs
+backend/uploads/
+uploads/
+*sample*receipt*.pdf
+*sample*invoice*.pdf
+Prodexa_Test_*.pdf
+
+# Non-application research output folders
+IEEE_RESEARCH_PAPER_OUTPUT/
+PPT_BASED_IEEE_FINAL/
+
+# Logs, Temp & OS
+*.log
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
