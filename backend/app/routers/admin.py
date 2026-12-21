@@ -79,10 +79,12 @@ def get_admin_stats(
 
 @router.get("/users", response_model=List[UserResponse])
 def list_all_users(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=250),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    users = db.query(User).order_by(User.created_at.desc()).all()
+    users = db.query(User).order_by(User.created_at.desc()).offset(skip).limit(limit).all()
     return [UserResponse.model_validate(u) for u in users]
 
 
@@ -126,14 +128,21 @@ def update_user_account(
 
 @router.get("/products", response_model=List[ProductResponse])
 def list_all_products(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=250),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     products = (
         db.query(Product)
-        .options(joinedload(Product.warranty))
+        .options(
+            joinedload(Product.warranty),
+            joinedload(Product.owner),
+            selectinload(Product.documents),
+        )
         .order_by(Product.created_at.desc())
-        .limit(100)
+        .offset(skip)
+        .limit(limit)
         .all()
     )
     return [serialize_product(p) for p in products]
@@ -481,6 +490,8 @@ def revoke_document_verification(
 
 @router.get("/claims", response_model=List[ClaimResponse])
 def list_all_claims(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=250),
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -491,6 +502,8 @@ def list_all_claims(
             joinedload(WarrantyClaim.product).selectinload(Product.documents),
         )
         .order_by(WarrantyClaim.created_at.desc())
+        .offset(skip)
+        .limit(limit)
         .all()
     )
     return [_serialize_claim(c) for c in claims]

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.security import get_current_user
 from app.db.database import get_db
 from app.models.maintenance_record import MaintenanceRecord
+from app.models.passport_event import PassportEvent
 from app.models.user import User
 from app.routers.products import get_owned_product
 from app.schemas.maintenance import MaintenanceCreate, MaintenanceResponse
@@ -83,6 +84,35 @@ def delete_maintenance(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maintenance record not found.")
 
     product = get_owned_product(db, rec.product_id, current_user)
+    event_date = datetime.combine(rec.performed_at, datetime.min.time(), tzinfo=timezone.utc)
+    event_title = f"Maintenance: {rec.title}"
+    event_desc = rec.notes or f"Type: {rec.maintenance_type}"
+    matching_event = (
+        db.query(PassportEvent)
+        .filter(
+            PassportEvent.product_id == rec.product_id,
+            PassportEvent.event_type == "maintenance",
+            PassportEvent.title == event_title,
+            PassportEvent.description == event_desc,
+            PassportEvent.event_date == event_date,
+        )
+        .order_by(PassportEvent.id.desc())
+        .first()
+    )
+    if matching_event:
+        if not matching_event.is_verified:
+            db.delete(matching_event)
+        else:
+            add_passport_event(
+                db,
+                product_id=product.id,
+                actor_user_id=current_user.id,
+                event_type="maintenance",
+                title=f"Maintenance Record Removed: {rec.title}",
+                description="Associated maintenance record was deleted by the owner; prior verified event retained for audit history.",
+                is_verified=False,
+            )
+
     db.delete(rec)
     db.flush()
     db.refresh(product)

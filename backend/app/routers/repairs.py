@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import get_current_user
 from app.db.database import get_db
+from app.models.passport_event import PassportEvent
 from app.models.repair_record import RepairRecord
 from app.models.user import User
 from app.routers.products import get_owned_product
@@ -84,6 +85,34 @@ def delete_repair(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Repair record not found.")
 
     product = get_owned_product(db, rec.product_id, current_user)
+    event_date = datetime.combine(rec.repair_date, datetime.min.time(), tzinfo=timezone.utc)
+    event_title = f"Repair Logged ({rec.severity}): {rec.outcome}"
+    matching_event = (
+        db.query(PassportEvent)
+        .filter(
+            PassportEvent.product_id == rec.product_id,
+            PassportEvent.event_type == "repair",
+            PassportEvent.title == event_title,
+            PassportEvent.description == rec.issue_description,
+            PassportEvent.event_date == event_date,
+        )
+        .order_by(PassportEvent.id.desc())
+        .first()
+    )
+    if matching_event:
+        if not matching_event.is_verified:
+            db.delete(matching_event)
+        else:
+            add_passport_event(
+                db,
+                product_id=product.id,
+                actor_user_id=current_user.id,
+                event_type="repair",
+                title=f"Repair Record Removed ({rec.severity})",
+                description="Associated repair record was deleted by the owner; prior verified event retained for audit history.",
+                is_verified=False,
+            )
+
     db.delete(rec)
     db.flush()
     db.refresh(product)

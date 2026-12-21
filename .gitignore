@@ -35,6 +35,8 @@ dist/
 dist-ssr/
 *.local
 .vite/
+test-results/
+playwright-report/
 
 # Uploads & Generated Documents / Test PDFs
 backend/uploads/

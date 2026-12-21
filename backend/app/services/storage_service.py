@@ -267,9 +267,12 @@ def store_document_bytes(
                 overwrite=False,
             )
             return "cloudinary", result["public_id"], result.get("secure_url")
-        except Exception:
+        except Exception as exc:
             # Fall back to local private storage rather than losing user upload if Cloudinary rejects/timeouts
-            pass
+            logger.warning(
+                "Cloudinary upload failed; falling back to private local storage (error_type=%s).",
+                type(exc).__name__,
+            )
 
     upload_root = Path(settings.LOCAL_UPLOAD_DIR).resolve()
     user_dir = (upload_root / f"user_{user_id}").resolve()
@@ -338,7 +341,12 @@ def get_cloudinary_signed_url(storage_key: str, mime_type: str) -> Optional[str]
             secure=True,
         )
         return url
-    except Exception:
+    except Exception as exc:
+        logger.error(
+            "Failed to generate Cloudinary signed URL for key=%s (error_type=%s).",
+            storage_key,
+            type(exc).__name__,
+        )
         return None
 
 

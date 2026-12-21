@@ -118,12 +118,14 @@ def toggle_passport_sharing(
     db: Session = Depends(get_db),
 ):
     product = get_owned_product(db, product_id, current_user)
+    was_enabled = bool(product.share_enabled)
     product.share_enabled = payload.share_enabled
     if payload.share_enabled:
-        if not product.share_token:
+        if not product.share_token or not was_enabled:
             product.share_token = secrets.token_urlsafe(24)
         product.share_approved_at = datetime.now(timezone.utc)
     else:
+        product.share_token = None
         product.share_approved_at = None
 
     log_audit(
@@ -591,7 +593,11 @@ def view_public_shared_passport(share_token: str, db: Session = Depends(get_db))
     product = (
         db.query(Product)
         .options(joinedload(Product.warranty))
-        .filter(Product.share_token == share_token, Product.share_enabled == True)
+        .filter(
+            Product.share_token == share_token,
+            Product.share_enabled == True,
+            Product.is_archived == False,
+        )
         .first()
     )
     if not product:

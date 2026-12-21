@@ -1,6 +1,6 @@
 from functools import lru_cache
 from typing import List
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.recall_security import (
     DEFAULT_ALLOWED_RECALL_DOMAINS,
@@ -94,6 +94,21 @@ class Settings(BaseSettings):
         if not v or len(v) < 16:
             raise ValueError("SECRET_KEY must be at least 16 characters")
         return v
+
+    @model_validator(mode="after")
+    def validate_production_settings(self):
+        if (self.APP_ENV or "").strip().lower() == "production":
+            insecure_defaults = {
+                "dev-insecure-change-me-in-production-min-32-chars",
+                "change-this-to-a-long-random-secret-key-min-32-chars",
+            }
+            if self.SECRET_KEY in insecure_defaults or len(self.SECRET_KEY) < 32:
+                raise ValueError(
+                    "In production (APP_ENV=production), SECRET_KEY must be a unique secret of at least 32 characters."
+                )
+            if self.DEBUG:
+                raise ValueError("DEBUG must be false when APP_ENV=production.")
+        return self
 
 
 @lru_cache

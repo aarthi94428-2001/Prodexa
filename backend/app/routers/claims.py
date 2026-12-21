@@ -310,10 +310,26 @@ def update_claim(
             write_audit_log=True,
         )
 
+    issue_changed = False
     if payload.issue_summary is not None:
         claim.issue_summary = payload.issue_summary.strip()
+        issue_changed = True
     if payload.issue_description is not None:
         claim.issue_description = payload.issue_description.strip()
+        issue_changed = True
+
+    if issue_changed and claim.status == "Draft":
+        re_eval = evaluate_preliminary_claim(
+            product=product,
+            owner=getattr(product, "owner", None) or current_user,
+            issue_summary=claim.issue_summary,
+            issue_description=claim.issue_description,
+            issue_date=claim.issue_date,
+        )
+        claim.preliminary_eligibility = re_eval.preliminary_eligibility
+        claim.eligibility_reason = re_eval.eligibility_reason
+        claim.document_checklist = [item.model_dump() for item in re_eval.document_checklist]
+
     if payload.claim_email_draft is not None:
         claim.claim_email_draft = (
             ensure_demo_claim_email_label(payload.claim_email_draft)

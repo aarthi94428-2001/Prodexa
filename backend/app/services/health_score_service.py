@@ -19,21 +19,31 @@ def compute_product_health(product: Product) -> HealthBreakdown:
 
     # 1. Age factor
     if product.purchase_date:
-        age_years = max(0.0, (today - product.purchase_date).days / 365.25)
-        if age_years > 5:
-            delta = -20
-            factors.append(HealthFactor(factor="Product Age", impact=delta, detail=f"Recorded age is {age_years:.1f} years (>5 years)."))
-            score += delta
-        elif age_years > 3:
-            delta = -12
-            factors.append(HealthFactor(factor="Product Age", impact=delta, detail=f"Recorded age is {age_years:.1f} years (3–5 years)."))
-            score += delta
-        elif age_years > 1:
-            delta = -5
-            factors.append(HealthFactor(factor="Product Age", impact=delta, detail=f"Recorded age is {age_years:.1f} years (1–3 years)."))
-            score += delta
+        if product.purchase_date > today:
+            factors.append(
+                HealthFactor(
+                    factor="Product Age",
+                    impact=0,
+                    detail="Recorded purchase date is in the future; lifecycle age skipped until corrected.",
+                )
+            )
+            suggestions.append("Verify the purchase date — future dates are not treated as product age.")
         else:
-            factors.append(HealthFactor(factor="Product Age", impact=0, detail=f"Recorded age is {age_years:.1f} years (<1 year)."))
+            age_years = (today - product.purchase_date).days / 365.25
+            if age_years > 5:
+                delta = -20
+                factors.append(HealthFactor(factor="Product Age", impact=delta, detail=f"Recorded age is {age_years:.1f} years (>5 years)."))
+                score += delta
+            elif age_years > 3:
+                delta = -12
+                factors.append(HealthFactor(factor="Product Age", impact=delta, detail=f"Recorded age is {age_years:.1f} years (3–5 years)."))
+                score += delta
+            elif age_years > 1:
+                delta = -5
+                factors.append(HealthFactor(factor="Product Age", impact=delta, detail=f"Recorded age is {age_years:.1f} years (1–3 years)."))
+                score += delta
+            else:
+                factors.append(HealthFactor(factor="Product Age", impact=0, detail=f"Recorded age is {age_years:.1f} years (<1 year)."))
     else:
         factors.append(HealthFactor(factor="Product Age", impact=0, detail="Purchase date not recorded; age penalty skipped."))
         suggestions.append("Record the purchase date to improve lifecycle age tracking accuracy.")

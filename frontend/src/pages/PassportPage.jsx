@@ -31,6 +31,8 @@ import {
   getErrorMessage,
 } from '../services/api';
 import { useToast } from '../hooks/useToast';
+import { formatCurrency } from '../utils/currency';
+import { executeDocumentDelete } from '../utils/documentDelete';
 import { UPLOAD_ACCEPT_ATTR, validateSelectedUploadFile } from '../utils/fileValidation';
 
 export default function PassportPage() {
@@ -49,6 +51,8 @@ export default function PassportPage() {
   const [transferModal, setTransferModal] = useState(false);
   const [cancelTransferTarget, setCancelTransferTarget] = useState(null);
   const [cancellingTransfer, setCancellingTransfer] = useState(false);
+  const [deleteDocTarget, setDeleteDocTarget] = useState(null);
+  const [deletingDoc, setDeletingDoc] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showShareFallback, setShowShareFallback] = useState(false);
@@ -228,6 +232,24 @@ export default function PassportPage() {
     } catch (err) {
       addToast(getErrorMessage(err, 'Download failed.'), 'error');
     }
+  };
+
+  const handleConfirmDeleteDoc = async () => {
+    await executeDocumentDelete({
+      targetDoc: deleteDocTarget,
+      isDeleting: deletingDoc,
+      removeFn: (docId) => documentsApi.remove(docId),
+      refreshFn: () => loadAll(),
+      onStart: () => setDeletingDoc(true),
+      onSuccess: (message, tone) => {
+        setDeleteDocTarget(null);
+        addToast(message, tone);
+      },
+      onError: (err) => {
+        addToast(getErrorMessage(err, 'Failed to delete document. Please try again.'), 'error');
+      },
+      onFinish: () => setDeletingDoc(false),
+    });
   };
 
   const handleCreateRepair = async (e) => {
@@ -523,7 +545,7 @@ export default function PassportPage() {
                     <div key={r.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs">
                       <div className="flex justify-between font-semibold text-navy-900">
                         <span>{r.severity} • {r.outcome}</span>
-                        <span>${Number(r.cost).toFixed(2)}</span>
+                        <span>{formatCurrency(r.cost, detail.currency)}</span>
                       </div>
                       <p className="mt-1 text-slate-600">{r.issue_description}</p>
                       <p className="mt-1 text-[11px] text-slate-400">{r.repair_date}</p>
@@ -675,19 +697,20 @@ export default function PassportPage() {
                     </div>
                     <div className="flex items-center gap-1">
                       <button
+                        type="button"
                         onClick={() => handleDownloadDoc(doc)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50"
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-brand-600 hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-500"
                         title="Download document"
+                        aria-label={`Download ${doc.original_filename}`}
                       >
                         <Download className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={async () => {
-                          await documentsApi.remove(doc.id);
-                          loadAll();
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        type="button"
+                        onClick={() => setDeleteDocTarget(doc)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500"
                         title="Delete document"
+                        aria-label={`Delete ${doc.original_filename}`}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -871,6 +894,45 @@ export default function PassportPage() {
             Send Transfer Request
           </button>
         </form>
+      </Modal>
+
+      {/* Delete Document Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteDocTarget)}
+        onClose={() => !deletingDoc && setDeleteDocTarget(null)}
+        title="Delete Document"
+        maxWidth="max-w-md"
+      >
+        {deleteDocTarget && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-950 space-y-1.5">
+              <p className="font-bold">
+                Permanently delete <span className="font-mono break-all">{deleteDocTarget.original_filename}</span>?
+              </p>
+              <p>
+                This action cannot be undone. The document record and its stored file (unless shared by another record) will be permanently removed.
+              </p>
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deletingDoc}
+                onClick={() => setDeleteDocTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingDoc}
+                onClick={handleConfirmDeleteDoc}
+                className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:opacity-60"
+              >
+                {deletingDoc ? 'Deleting...' : 'Delete Document'}
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Cancel Pending Transfer Confirmation Modal */}
