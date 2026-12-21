@@ -88,6 +88,16 @@ class Settings(BaseSettings):
         )
         return ok
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def normalize_database_url(cls, v: str) -> str:
+        raw = (v or "").strip()
+        if raw.startswith("postgres://"):
+            return "postgresql+psycopg://" + raw[len("postgres://"):]
+        if raw.startswith("postgresql://"):
+            return "postgresql+psycopg://" + raw[len("postgresql://"):]
+        return raw
+
     @field_validator("SECRET_KEY")
     @classmethod
     def check_secret_key(cls, v: str) -> str:

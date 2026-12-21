@@ -1,0 +1,4 @@
+# Optional image OCR dependency (pulls in PyTorch/OpenCV ~2+ GB).
+# Install locally only when image OCR via EasyOCR is required:
+#   pip install -r requirements-ocr.txt
+easyocr>=1.7.2
